@@ -1,0 +1,19 @@
+[package]
+name = "libev-haproxy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.86"
+description = "A collection of HAPROXY extensions for libev that make use with load balancers easier"
+license = "Apache-2.0"
+repository = "https://github.com/libev/libhaproxy"
+keywords = ["haproxy", "proxy-protocol", "network", "codec", "load-balancer"]
+categories = ["network-programming", "asynchronous"]
+exclude = [".github"]
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+[dependencies]
+bytes = "1.12.2"
+libev = "0.11.0"
+log = "0.4.35"
