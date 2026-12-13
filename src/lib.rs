@@ -14,7 +14,16 @@
  * limitations under the License.
  */
 
-//! A collection of HAPROXY extensions for libev that make use with load balancers easier.
+//! This open source library implements the [PROXY protocol](https://www.haproxy.org/download/3.0/doc/proxy-protocol.txt)
+//! of haproxy, version 1 and 2, for [`libev`]. It provides the handlers for both sides of a connection, the events
+//! between them and your listeners, and the message types.
+//!
+//! Use [`HaproxyReceiveHandler`] on a server behind a load balancer to get the address of the client, and
+//! [`HaproxySendHandler`] to send it to a server. Each handler is an event listener of a libev
+//! [`SocketManager`](libev::SocketManager).
+//!
+//! [`HaproxyReceiveHandler`]: handle::HaproxyReceiveHandler
+//! [`HaproxySendHandler`]: handle::HaproxySendHandler
 
 /// Entities representing the objects of the protocol, like the message and its options.
 pub mod entities;

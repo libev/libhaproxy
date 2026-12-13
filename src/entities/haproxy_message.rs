@@ -25,6 +25,8 @@ pub(crate) const UNIX_ADDRESS_LENGTH: usize = 108;
 /// The header that a load balancer sends at the start of a connection, with the addresses of the client.
 ///
 /// Created with [`EntityBuilder`](crate::entities::EntityBuilder).
+/// [`HaproxyReceiveHandler`](crate::handle::HaproxyReceiveHandler) fires it in a
+/// [`MessageReceivedEvent`](crate::events::MessageReceivedEvent).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HaproxyMessage {
     version: HaproxyVersion,
