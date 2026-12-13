@@ -15,10 +15,10 @@
  */
 
 use bytes::BytesMut;
-use libev::DefaultSocketManagerBuilder;
 use libev::entities::channel::concrete::ThreadChannel;
 use libev::entities::channel::middleman::BufferedChannel;
 use libev::hooks::{EventListener, ListenerAdapter};
+use libev::{DefaultSocketManagerBuilder, ManagerBase};
 use libev_haproxy::entities::{EntityBuilder, HaproxyMessage};
 use libev_haproxy::events::MessageSendEvent;
 use libev_haproxy::handle::HaproxySendHandler;
@@ -59,7 +59,7 @@ impl ListenerAdapter<BytesMut, BytesMut> for ClientListener {
         };
         // The connection to the server runs on the same threads as the client
         let manager = DefaultSocketManagerBuilder::new()
-            .set_socket_pool(channel.socket_manager().socket_pool().clone())
+            .set_socket_pool(channel.manager().socket_pool().clone())
             // The handler goes first, so it sends the header before the bytes of the client
             .add_event_listener(HaproxySendHandler::new())
             .add_event_listener(server)
