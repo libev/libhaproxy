@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+mod message_received_event;
 mod message_send_event;
 
+pub use message_received_event::MessageReceivedEvent;
 pub use message_send_event::MessageSendEvent;

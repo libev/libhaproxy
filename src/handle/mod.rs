@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
+mod haproxy_receive_handler;
 mod haproxy_send_handler;
 
 pub use crate::utils::codec::haproxy_message_decoder::handle as decode;
 pub use crate::utils::codec::haproxy_message_encoder::handle as encode;
+pub use haproxy_receive_handler::HaproxyReceiveHandler;
 pub use haproxy_send_handler::HaproxySendHandler;
