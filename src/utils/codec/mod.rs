@@ -15,6 +15,7 @@
  */
 
 pub(crate) mod haproxy_message_decoder;
+pub(crate) mod haproxy_message_encoder;
 
 /// The first bytes of a version 2 header.
 pub(crate) const SIGNATURE: [u8; 12] = *b"\r\n\r\n\0\r\nQUIT\n";
