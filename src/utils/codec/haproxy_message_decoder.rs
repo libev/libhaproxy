@@ -20,7 +20,9 @@ use crate::entities::{
     UNIX_ADDRESS_LENGTH, trim,
 };
 use crate::errors::DecoderError;
-use crate::utils::codec::{SIGNATURE, V1_MAX_LENGTH, V1_PREFIX, V2_HEADER_LENGTH, crc32c};
+use crate::utils::codec::{
+    MAX_UNIQUE_ID_LENGTH, SIGNATURE, V1_MAX_LENGTH, V1_PREFIX, V2_HEADER_LENGTH, crc32c,
+};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// Decodes the header at the start of `data`, version 1 or 2.
@@ -262,6 +264,11 @@ fn read_options(
             HaproxyOptionType::Crc32c if checksum.is_some() && length != 4 => {
                 return Err(DecoderError::invalid(format!(
                     "option Crc32c must be 4 bytes long. Provided: {length}"
+                )));
+            }
+            HaproxyOptionType::UniqueId if length > MAX_UNIQUE_ID_LENGTH => {
+                return Err(DecoderError::invalid(format!(
+                    "option UniqueId may not be longer than {MAX_UNIQUE_ID_LENGTH} bytes. Provided: {length}"
                 )));
             }
             _ => HaproxyOption::Other(DefaultHaproxyOption::new(option_type, content)),
@@ -581,6 +588,10 @@ mod tests {
         assert_eq!(
             invalid(&tlv(0x03, &[0, 0, 0])),
             "option Crc32c must be 4 bytes long. Provided: 3"
+        );
+        assert_eq!(
+            invalid(&tlv(0x05, &[b'a'; 129])),
+            "option UniqueId may not be longer than 128 bytes. Provided: 129"
         );
     }
 
