@@ -15,14 +15,16 @@
  */
 
 use crate::entities::{
-    HaproxyAddress, HaproxyMessage, HaproxyOption, HaproxyVersion, UNIX_ADDRESS_LENGTH,
+    HaproxyAddress, HaproxyMessage, HaproxyOption, HaproxyOptionType, HaproxyVersion,
+    UNIX_ADDRESS_LENGTH,
 };
-use crate::utils::codec::{SIGNATURE, V1_MAX_LENGTH, V2_HEADER_LENGTH};
+use crate::utils::codec::{SIGNATURE, V1_MAX_LENGTH, V2_HEADER_LENGTH, crc32c};
 use bytes::{BufMut, BytesMut};
 use std::fmt::Write;
 use std::net::IpAddr;
 
-/// Encodes the message as a header of its version.
+/// Encodes the message as a header of its version. A [`Crc32c`](HaproxyOptionType::Crc32c) option gets the checksum
+/// of the header.
 pub fn handle(message: &HaproxyMessage) -> BytesMut {
     match message.version() {
         HaproxyVersion::V1 => encode_v1(message),
@@ -73,10 +75,14 @@ fn encode_v2(message: &HaproxyMessage) -> BytesMut {
         }
         _ => {}
     }
-    put_options(&mut raw, message.options());
+    let checksum = put_options(&mut raw, message.options());
     // Only the decoder creates options, so the header is never longer than the decoded one
     let length = (raw.len() - V2_HEADER_LENGTH) as u16;
     raw[14..16].copy_from_slice(&length.to_be_bytes());
+    if let Some(offset) = checksum {
+        let crc = crc32c(&raw);
+        raw[offset..offset + 4].copy_from_slice(&crc.to_be_bytes());
+    }
     raw
 }
 
@@ -87,22 +93,28 @@ fn put_ip(buffer: &mut BytesMut, ip: IpAddr) {
     }
 }
 
-/// Writes the options with their raw content.
-fn put_options(buffer: &mut BytesMut, options: &[HaproxyOption]) {
+/// Writes the options with their raw content. Returns the offset of the content of the CRC32C option, which is
+/// written as zero.
+fn put_options(buffer: &mut BytesMut, options: &[HaproxyOption]) -> Option<usize> {
+    let mut checksum = None;
     for option in options {
         let content = option.content();
         buffer.put_u8(option.option_type().code());
         buffer.put_u16(content.len() as u16);
-        buffer.put_slice(content);
+        if option.option_type() == HaproxyOptionType::Crc32c {
+            checksum = Some(buffer.len());
+            buffer.put_u32(0);
+        } else {
+            buffer.put_slice(content);
+        }
     }
+    checksum
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entities::{
-        DefaultHaproxyOption, EntityBuilder, HaproxyOptionType, SecurityHaproxyOption,
-    };
+    use crate::entities::{DefaultHaproxyOption, EntityBuilder, SecurityHaproxyOption};
     use crate::utils::codec::haproxy_message_decoder;
     use std::net::SocketAddr;
 
@@ -196,6 +208,22 @@ mod tests {
             data.len(),
             16 + 12 + (3 + 11) + (3 + 5 + 3 + 7 + 3 + 22) + (3 + 128)
         );
+    }
+
+    #[test]
+    fn checksum() {
+        let message = tcp4(vec![option(HaproxyOptionType::Crc32c, &[0; 4])]);
+        let data = handle(&message);
+        let mut zeroed = data.to_vec();
+        zeroed[31..35].fill(0);
+        assert_eq!(&data[31..35], crc32c(&zeroed).to_be_bytes());
+        // The decoder checks it, and the same message gets the same checksum again
+        let (decoded, _) = haproxy_message_decoder::handle(&data).unwrap().unwrap();
+        assert_eq!(
+            decoded.options(),
+            [option(HaproxyOptionType::Crc32c, &data[31..35])]
+        );
+        assert_eq!(handle(&decoded), data);
     }
 
     #[test]

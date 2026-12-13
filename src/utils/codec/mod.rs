@@ -25,3 +25,27 @@ pub(crate) const V1_PREFIX: &[u8] = b"PROXY ";
 pub(crate) const V1_MAX_LENGTH: usize = 107;
 /// The fixed part of a version 2 header, up to the length field.
 pub(crate) const V2_HEADER_LENGTH: usize = 16;
+
+/// The CRC32C (Castagnoli) checksum of the bytes.
+pub(crate) fn crc32c(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &byte in data {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0x82F6_3B78 & (crc & 1).wrapping_neg());
+        }
+    }
+    !crc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checksum() {
+        assert_eq!(crc32c(b""), 0);
+        assert_eq!(crc32c(b"123456789"), 0xE306_9283);
+        assert_eq!(crc32c(&[0; 32]), 0x8A91_36AA);
+    }
+}
