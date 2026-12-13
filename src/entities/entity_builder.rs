@@ -21,7 +21,7 @@ use crate::entities::{
 use std::io;
 use std::net::SocketAddr;
 
-/// Creates the [`HaproxyMessage`] of a connection.
+/// Creates the [`HaproxyMessage`] to send with [`HaproxySendHandler`](crate::handle::HaproxySendHandler).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct EntityBuilder;
 

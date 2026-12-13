@@ -20,6 +20,8 @@
 pub mod entities;
 /// The errors of the decoder.
 pub mod errors;
+/// The events the handlers fire to the next listeners, or receive from them.
+pub mod events;
 /// The handlers that read or write the header.
 pub mod handle;
 mod utils;
