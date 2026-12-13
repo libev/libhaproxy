@@ -25,6 +25,8 @@ pub(crate) const V1_PREFIX: &[u8] = b"PROXY ";
 pub(crate) const V1_MAX_LENGTH: usize = 107;
 /// The fixed part of a version 2 header, up to the length field.
 pub(crate) const V2_HEADER_LENGTH: usize = 16;
+/// The longest content of a `UNIQUE_ID` option.
+pub(crate) const MAX_UNIQUE_ID_LENGTH: usize = 128;
 
 /// The CRC32C (Castagnoli) checksum of the bytes.
 pub(crate) fn crc32c(data: &[u8]) -> u32 {
