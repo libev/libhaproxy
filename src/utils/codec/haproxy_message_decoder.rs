@@ -20,7 +20,7 @@ use crate::entities::{
     UNIX_ADDRESS_LENGTH, trim,
 };
 use crate::errors::DecoderError;
-use crate::utils::codec::{SIGNATURE, V1_MAX_LENGTH, V1_PREFIX, V2_HEADER_LENGTH};
+use crate::utils::codec::{SIGNATURE, V1_MAX_LENGTH, V1_PREFIX, V2_HEADER_LENGTH, crc32c};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// Decodes the header at the start of `data`, version 1 or 2.
@@ -177,7 +177,23 @@ fn decode_v2(data: &[u8]) -> Result<Option<(HaproxyMessage, usize)>, DecoderErro
         Some(remote),
         Some(local),
     );
-    let options = read_options(header, V2_HEADER_LENGTH + address_length, length)?;
+    let mut checksum = None;
+    let options = read_options(
+        header,
+        V2_HEADER_LENGTH + address_length,
+        length,
+        Some(&mut checksum),
+    )?;
+    if let Some(offset) = checksum {
+        let expected = u32::from_be_bytes(array(header, offset));
+        let mut copy = header.to_vec();
+        copy[offset..offset + 4].fill(0);
+        if crc32c(&copy) != expected {
+            return Err(DecoderError::invalid(
+                "checksum must match the CRC32C of the header",
+            ));
+        }
+    }
     message.set_options(options);
     Ok(Some((message, length)))
 }
@@ -208,11 +224,13 @@ fn read_addresses(
     }
 }
 
-/// Reads the options of `header[offset..end]`.
+/// Reads the options of `header[offset..end]`. `checksum` gets the offset of the content of the CRC32C option, only
+/// for the options that are not inside another one.
 fn read_options(
     header: &[u8],
     mut offset: usize,
     end: usize,
+    mut checksum: Option<&mut Option<usize>>,
 ) -> Result<Vec<HaproxyOption>, DecoderError> {
     let mut options = Vec::new();
     while offset < end {
@@ -238,11 +256,20 @@ fn read_options(
                 )));
             }
             HaproxyOptionType::Ssl => {
-                let encapsulated = read_options(header, start + 5, start + length)?;
+                let encapsulated = read_options(header, start + 5, start + length, None)?;
                 HaproxyOption::Ssl(SecurityHaproxyOption::new(content, encapsulated))
+            }
+            HaproxyOptionType::Crc32c if checksum.is_some() && length != 4 => {
+                return Err(DecoderError::invalid(format!(
+                    "option Crc32c must be 4 bytes long. Provided: {length}"
+                )));
             }
             _ => HaproxyOption::Other(DefaultHaproxyOption::new(option_type, content)),
         };
+        if let (HaproxyOptionType::Crc32c, Some(checksum)) = (option_type, checksum.as_deref_mut())
+        {
+            *checksum = Some(start);
+        }
         options.push(option);
         offset = start + length;
     }
@@ -551,5 +578,26 @@ mod tests {
             invalid(&tlv(0x20, &ssl)),
             "option SslVersion may not be longer than the header. Provided: 9"
         );
+        assert_eq!(
+            invalid(&tlv(0x03, &[0, 0, 0])),
+            "option Crc32c must be 4 bytes long. Provided: 3"
+        );
+    }
+
+    #[test]
+    fn v2_checksum() {
+        let mut body = TCP4.to_vec();
+        body.extend(tlv(0x03, &[0; 4]));
+        let mut data = v2(0x21, 0x11, &body);
+        let crc = crc32c(&data);
+        let offset = data.len() - 4;
+        data[offset..].copy_from_slice(&crc.to_be_bytes());
+        let (message, _) = decode(&data).unwrap().unwrap();
+        assert_eq!(
+            message.options(),
+            [option(HaproxyOptionType::Crc32c, &crc.to_be_bytes())]
+        );
+        data[16] ^= 1;
+        assert_eq!(error(&data), "checksum must match the CRC32C of the header");
     }
 }
