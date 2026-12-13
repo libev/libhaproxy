@@ -15,3 +15,11 @@
  */
 
 //! A collection of HAPROXY extensions for libev that make use with load balancers easier.
+
+/// Entities representing the objects of the protocol, like the message and its options.
+pub mod entities;
+/// The errors of the decoder.
+pub mod errors;
+/// The handlers that read or write the header.
+pub mod handle;
+mod utils;
