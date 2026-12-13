@@ -15,9 +15,9 @@
  */
 
 use bytes::BytesMut;
-use libev::DefaultSocketManagerBuilder;
 use libev::entities::channel::middleman::BufferedChannel;
 use libev::hooks::{EventListener, ListenerAdapter};
+use libev::{DefaultSocketManagerBuilder, ManagerBase};
 use libev_haproxy::events::MessageReceivedEvent;
 use libev_haproxy::handle::HaproxyReceiveHandler;
 use std::time::Duration;

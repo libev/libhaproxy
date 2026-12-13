@@ -30,7 +30,7 @@ This library is available on crates.io. The latest version is always shown in th
 ```toml
 [dependencies]
 libev-haproxy = "$VERSION" # replace $VERSION with the latest version
-libev = "0.11" # required for the SocketManager the handlers are added to
+libev = "0.12" # required for the SocketManager the handlers are added to
 bytes = "1" # required for the BytesMut messages received and sent by the listeners
 ```
 

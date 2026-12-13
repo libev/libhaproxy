@@ -15,5 +15,5 @@ undocumented_unsafe_blocks = "warn"
 
 [dependencies]
 bytes = "1.12.2"
-libev = "0.11.0"
+libev = "0.12.0"
 log = "0.4.35"
